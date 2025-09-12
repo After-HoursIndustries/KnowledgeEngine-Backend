@@ -29,6 +29,7 @@ AUTH_TOKEN = os.environ["KE_BEARER_TOKEN"]
 OPENAI_KEY = os.environ.get("OPENAI_API_KEY")
 DRIVE_SA_JSON = os.environ.get("GDRIVE_SA_JSON")  # raw JSON
 OCR_LANGS = os.environ.get("OCR_LANGS", "eng")
+
 # --- db ---
 def db():
     return psycopg.connect(DB_URL, row_factory=dict_row)
@@ -67,7 +68,8 @@ def extract_text_from_pdf_bytes(data: bytes) -> str:
 def ocr_image_bytes(data: bytes) -> str:
     im = Image.open(io.BytesIO(data))
     return pytesseract.image_to_string(im, lang=OCR_LANGS).strip()
-  def chunk_text(text: str, target_tokens=1200):
+
+def chunk_text(text: str, target_tokens=1200):
     enc = tiktoken.get_encoding("cl100k_base")
     toks = enc.encode(text)
     out = []
@@ -102,7 +104,8 @@ def fetch_drive_file_bytes(file_id: str) -> bytes:
     while not done:
         status, done = downloader.next_chunk()
     return fh.getvalue()
-  def upsert_document(conn, ingest_id, filename, folder, mime_type, source_link, drive_file_id,
+
+def upsert_document(conn, ingest_id, filename, folder, mime_type, source_link, drive_file_id,
                     size_bytes, checksum, summary, full_text, metadata):
     with conn.cursor() as cur:
         cur.execute("""
@@ -136,7 +139,8 @@ def insert_chunks(conn, doc_id, chunks, embeds):
               insert into document_chunks (document_id, chunk_index, content, embedding, metadata)
               values (%s,%s,%s,%s,%s)
             """, (doc_id, i, text, emb, json.dumps({})))
-          @APP.get("/healthz")
+
+@APP.get("/healthz")
 def healthz():
     return {"ok": True}
 
@@ -197,8 +201,7 @@ async def ingest(
 
     text = ""
     if content_bytes:
-        text = extract_text_from_pdf_bytes(content_bytes) if filename.lower().endswith(".pdf") \
-            else (ocr_image_bytes(content_bytes) if mime_type and mime_type.startswith("image") else content_bytes.decode("utf-8", errors="ignore"))
+        text = extract_text_from_pdf_bytes(content_bytes) if filename.lower().endswith(".pdf")             else (ocr_image_bytes(content_bytes) if mime_type and mime_type.startswith("image") else content_bytes.decode("utf-8", errors="ignore"))
 
     chunks = chunk_text(text) if text else []
     embeds = embed_chunks(chunks) if chunks else None
@@ -213,7 +216,8 @@ async def ingest(
         conn.commit()
 
     return JSONResponse({"status": "ok", "ingest_id": ingest_id, "chunks": len(chunks)})
-  @APP.get("/search")
+
+@APP.get("/search")
 async def search(q: str, k: int = 10, folder: Optional[str] = None):
     with db() as conn, conn.cursor() as cur:
         if OPENAI_KEY:
