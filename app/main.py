@@ -21,7 +21,7 @@ from google.oauth2 import service_account
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaIoBaseDownload
 
-APP = FastAPI()
+app = FastAPI()
 
 # --- env ---
 DB_URL = os.environ["DATABASE_URL"]
@@ -140,7 +140,7 @@ def insert_chunks(conn, doc_id, chunks, embeds):
               values (%s,%s,%s,%s,%s)
             """, (doc_id, i, text, emb, json.dumps({})))
 
-@APP.get("/healthz")
+@app.get("/healthz")
 def healthz():
     return {"ok": True}
 
@@ -151,7 +151,7 @@ def check_auth(authorization: str = Header(default="")):
     if token != AUTH_TOKEN:
         raise HTTPException(status_code=401, detail="Unauthorized")
 
-@APP.post("/ingest")
+@app.post("/ingest")
 async def ingest(
     request: Request,
     authorization: str = Header(default=""),
@@ -201,7 +201,8 @@ async def ingest(
 
     text = ""
     if content_bytes:
-        text = extract_text_from_pdf_bytes(content_bytes) if filename.lower().endswith(".pdf")             else (ocr_image_bytes(content_bytes) if mime_type and mime_type.startswith("image") else content_bytes.decode("utf-8", errors="ignore"))
+        text = extract_text_from_pdf_bytes(content_bytes) if filename.lower().endswith(".pdf") \
+            else (ocr_image_bytes(content_bytes) if mime_type and mime_type.startswith("image") else content_bytes.decode("utf-8", errors="ignore"))
 
     chunks = chunk_text(text) if text else []
     embeds = embed_chunks(chunks) if chunks else None
@@ -217,7 +218,7 @@ async def ingest(
 
     return JSONResponse({"status": "ok", "ingest_id": ingest_id, "chunks": len(chunks)})
 
-@APP.get("/search")
+@app.get("/search")
 async def search(q: str, k: int = 10, folder: Optional[str] = None):
     with db() as conn, conn.cursor() as cur:
         if OPENAI_KEY:
